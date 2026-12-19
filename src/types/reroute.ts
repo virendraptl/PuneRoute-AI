@@ -18,6 +18,12 @@ export type AlternateModeSlug =
   | "cab_ola_uber"
   | "bike_taxi_rapido";
 
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+  label?: string;
+}
+
 export interface RerouteStep {
   step: number;
   mode: ModeSlug;
@@ -70,12 +76,17 @@ export interface RerouteApiResponse {
 export interface RerouteRequestPayload {
   origin: string;
   destination: string;
+  originCoords?: GeoPoint;
+  destinationCoords?: GeoPoint;
+  incidentLocation?: string;
+  incidentCoords?: GeoPoint;
   departureTime: string;
   alertText: string;
   language?: OutputLanguage;
   imageBase64?: string;
   imageMimeType?: string;
   bypassCache?: boolean;
+  presetId?: string;
 }
 
 export type PlaceCategory =
@@ -84,12 +95,16 @@ export type PlaceCategory =
   | "junction"
   | "metro_aqua"
   | "metro_purple"
-  | "metro_interchange";
+  | "metro_interchange"
+  | "live_address";
 
 export interface CityPlace {
   name: string;
+  address: string;
   category: PlaceCategory;
   area: string;
+  lat: number;
+  lng: number;
   aliases?: string[];
 }
 
@@ -101,4 +116,22 @@ export interface CityTransitPack {
   places: CityPlace[];
   customVocabulary: string[];
   transitKnowledgeBasePrompt: string;
+}
+
+export interface RoutePreviewSegment {
+  step: number;
+  mode: ModeSlug;
+  fromLabel: string;
+  toLabel: string;
+  estMins: number;
+  coordinates: Array<[number, number]>; // [lat, lng]
+}
+
+export interface RoutePreviewGeometry {
+  origin: GeoPoint;
+  destination: GeoPoint;
+  blockedPoint?: GeoPoint;
+  blockedPath: Array<[number, number]>; // [lat, lng]
+  optimizedSegments: RoutePreviewSegment[];
+  snappedByOsrm: boolean;
 }

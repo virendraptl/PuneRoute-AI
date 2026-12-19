@@ -31,7 +31,9 @@ All Gemini API calls execute strictly **server-side** via `@google/genai` (Inter
 
 ## Non-AI Engineering, UX & Resilience Layer
 
-- **Accessible Pune Place Autosuggest**: Client-side combobox backed by ~64 real Pune IT parks, suburbs, junctions, and operational Metro stations (`src/data/cities/pune.ts`), while still allowing free-text entry.
+- **Default Dark UI + Light/Dark Toggle**: High-contrast dark commuter command-center aesthetic by default (`localStorage` persisted, zero theme flash) with a 1-click Sun/Moon toggle in the header.
+- **Exact Street-Level Pune Addresses + GPS + Direct Coordinates**: All ~70 curated Pune IT parks, suburbs, junctions, and operational Metro stations include full street addresses, PIN codes, and WGS-84 coordinates (`src/data/cities/pune.ts`), backed by live Pune-bounded search (`GET /api/geocode`), 1-click **Use GPS**, and an optional **Coords (`lat, lng` or Google Maps URL)** pin input across **Origin**, **Destination**, and **Blocked / Incident Location** for meter-level routing & map preview accuracy.
+- **Route Detour Snapshot Preview (Red Blocked vs. Green/Blue Optimized)**: Geo-accurate map snapshot card (`POST /api/route-preview` + HTML5 canvas over Dark-filtered / Light OpenStreetMap tiles with Esri fallback) plotting the original blocked highway in **dashed crimson red** vs. the optimized detour in **emerald green** (feeder/road legs, road-snapped via OSRM with instant curve fallback) and **electric blue** (operational Pune Metro Aqua/Purple elevated viaducts), complete with **Save PNG** and **Open in Maps**.
 - **4 Demo Presets & Fallback Safety**:
   1. **Load Wakad Waterlogging Demo** *(Primary 1-click)*: Hinjawadi Phase 1 → Viman Nagar (`18:30`, severe monsoon waterlogging)
   2. **University Chowk Breakdown**: Baner → Shivajinagar / Deccan (`18:15`, Hinglish bus breakdown alert)
@@ -88,6 +90,8 @@ All Gemini API calls execute strictly **server-side** via `@google/genai` (Inter
 | `/api/reroute` | `POST` | Multimodal incident triage & Pune detour plan (`gemini-3.5-flash-lite` + LRU cache + preset fallbacks). |
 | `/api/transcribe` | `POST` | Speech-to-text voice alert transcription (`gemini-transcribe-1` with Pune custom vocabulary). |
 | `/api/tts` | `POST` | On-demand WAV speech read-aloud (`gemini-3.8-flash-lite-tts`, opt-in only). |
+| `/api/geocode` | `GET` | Pune-bounded live street/building search (`?q=`) via optional Google Places API (New) or free Photon + OSM Nominatim with progressive comma-segment fallback, plus GPS reverse geocoding (`?lat=&lng=`). |
+| `/api/route-preview` | `POST` | Computes road-snapped (OSRM) blocked route + operational Pune Metro & feeder coordinates for the map snapshot. |
 
 ---
 

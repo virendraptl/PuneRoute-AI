@@ -21,15 +21,26 @@ export const runtime = "nodejs";
 const ALLOWED_IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_IMAGE_BASE64_CHARS = 5_500_000; // ~4 MB decoded
 
+const GeoPointSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  label: z.string().max(140).optional(),
+});
+
 const RequestBodySchema = z.object({
-  origin: z.string().trim().max(140).default(""),
-  destination: z.string().trim().max(140).default(""),
+  origin: z.string().trim().max(180).default(""),
+  destination: z.string().trim().max(180).default(""),
+  originCoords: GeoPointSchema.optional(),
+  destinationCoords: GeoPointSchema.optional(),
+  incidentLocation: z.string().trim().max(180).optional(),
+  incidentCoords: GeoPointSchema.optional(),
   departureTime: z.string().trim().max(32).default("18:30"),
   alertText: z.string().trim().max(1500).default(""),
   language: z.enum(["en", "hi", "mr"]).default("en"),
   imageBase64: z.string().max(MAX_IMAGE_BASE64_CHARS).optional(),
   imageMimeType: z.string().optional(),
   bypassCache: z.boolean().optional(),
+  presetId: z.string().max(64).optional(),
 });
 
 export async function POST(request: Request) {
@@ -80,12 +91,17 @@ export async function POST(request: Request) {
     const {
       origin,
       destination,
+      originCoords,
+      destinationCoords,
+      incidentLocation,
+      incidentCoords,
       departureTime,
       alertText,
       language,
       imageBase64,
       imageMimeType,
       bypassCache,
+      presetId,
     } = parsed.data;
 
     if (!alertText && !imageBase64) {
@@ -113,10 +129,21 @@ export async function POST(request: Request) {
     const effectiveOrigin = origin || "Infer origin from traffic alert";
     const effectiveDestination = destination || "Infer destination from traffic alert";
 
+    const fmtCoord = (c?: { lat: number; lng: number }) =>
+      c ? `${c.lat.toFixed(4)},${c.lng.toFixed(4)}` : "";
+
+    const coordsFingerprint = [
+      fmtCoord(originCoords),
+      fmtCoord(destinationCoords),
+      fmtCoord(incidentCoords),
+    ].join(";");
+
     // 3. Check in-memory LRU cache (only for non-fallback responses, skipped on Retry Live Analysis)
     const cacheKey = buildRerouteCacheKey({
       origin: effectiveOrigin,
       destination: effectiveDestination,
+      incidentLocation: incidentLocation || "",
+      coordsFingerprint,
       departureTime,
       alertText,
       language,
@@ -147,12 +174,15 @@ export async function POST(request: Request) {
       const systemInstruction = buildRerouteSystemInstruction(language as OutputLanguage);
 
       const userPrompt = [
-        `Origin: ${effectiveOrigin}`,
-        `Destination: ${effectiveDestination}`,
+        `Origin: ${effectiveOrigin}${originCoords ? ` (GPS: ${originCoords.lat.toFixed(5)}, ${originCoords.lng.toFixed(5)})` : ""}`,
+        `Destination: ${effectiveDestination}${destinationCoords ? ` (GPS: ${destinationCoords.lat.toFixed(5)}, ${destinationCoords.lng.toFixed(5)})` : ""}`,
+        incidentLocation || incidentCoords
+          ? `Exact Blocked / Incident Location: ${incidentLocation || "Pinned coordinates"}${incidentCoords ? ` (GPS: ${incidentCoords.lat.toFixed(5)}, ${incidentCoords.lng.toFixed(5)})` : ""}`
+          : "",
         `Departure Time: ${departureTime || "18:30"} (Pune IST)`,
         `Crowdsourced Traffic Alert Text: ${alertText || "(No text — analyze the attached road photo)"}`,
         imageBase64
-          ? "An optional road photo is attached. Inspect it for flooding, breakdowns, lane closures, congestion, or confirm if it is unrelated/meme."
+          ? "An optional road photo is attached. Inspect it for flooding, breakdowns, lane closures, or confirm if it is unrelated/meme."
           : "",
         "Return strict JSON matching the schema.",
       ]
@@ -227,7 +257,7 @@ export async function POST(request: Request) {
       });
 
       // Serve DEMO_FALLBACK_RESPONSES if request matches a sprint preset (and DO NOT cache in LRU)
-      const matchedPreset = matchDemoPreset(origin, destination, alertText);
+      const matchedPreset = matchDemoPreset(origin, destination, alertText, presetId);
       if (matchedPreset && !imageBase64) {
         const fallbackData = DEMO_FALLBACK_RESPONSES[matchedPreset.id];
         if (fallbackData) {
