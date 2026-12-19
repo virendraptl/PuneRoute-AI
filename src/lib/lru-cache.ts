@@ -64,6 +64,8 @@ if (!globalThis.__puneRouteLruCache) {
 export function buildRerouteCacheKey(params: {
   origin: string;
   destination: string;
+  incidentLocation?: string;
+  coordsFingerprint?: string;
   departureTime: string;
   alertText: string;
   language: OutputLanguage;
@@ -77,6 +79,8 @@ export function buildRerouteCacheKey(params: {
   const rawKey = [
     norm(params.origin),
     norm(params.destination),
+    norm(params.incidentLocation || ""),
+    params.coordsFingerprint || "",
     norm(params.departureTime),
     params.language,
     norm(params.alertText),

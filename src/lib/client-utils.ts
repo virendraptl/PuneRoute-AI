@@ -345,3 +345,52 @@ export function buildTtsReadAloudScript(
     1150
   );
 }
+
+/**
+ * Parses direct "lat, lng" strings OR Google Maps URLs containing @lat,lng, ?q=lat,lng, or !3dlat!4dlng.
+ */
+export function parseCoordinatesInput(
+  raw: string
+): { lat: number; lng: number } | null {
+  const text = raw.trim();
+  if (!text) return null;
+
+  // 1. Google Maps !3dLAT!4dLNG pattern (exact place pin in full Google Maps URLs)
+  const bangMatch = text.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  if (bangMatch) {
+    const lat = Number(bangMatch[1]);
+    const lng = Number(bangMatch[2]);
+    if (isValidLatLng(lat, lng)) return { lat, lng };
+  }
+
+  // 2. Google Maps @LAT,LNG or ?q=LAT,LNG pattern
+  const atMatch = text.match(/(?:@|[?&](?:q|ll)=)(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+  if (atMatch) {
+    const lat = Number(atMatch[1]);
+    const lng = Number(atMatch[2]);
+    if (isValidLatLng(lat, lng)) return { lat, lng };
+  }
+
+  // 3. Direct "lat, lng" or "lat lng"
+  const directMatch = text.match(
+    /^(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)$/
+  );
+  if (directMatch) {
+    const lat = Number(directMatch[1]);
+    const lng = Number(directMatch[2]);
+    if (isValidLatLng(lat, lng)) return { lat, lng };
+  }
+
+  return null;
+}
+
+function isValidLatLng(lat: number, lng: number): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  );
+}
